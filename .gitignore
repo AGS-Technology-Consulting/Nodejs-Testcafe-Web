@@ -1,0 +1,50 @@
+# Node modules
+node_modules/
+package-lock.json
+
+# Test results
+testcafe-results/
+.testcafe-results/
+screenshots/
+videos/
+logs/
+
+# Reports
+reports/
+allure-results/
+allure-report/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Build
+dist/
+build/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/

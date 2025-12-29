@@ -1,0 +1,33 @@
+{
+  "browsers": ["chrome:headless"],
+  "src": ["tests/**/*.test.js"],
+  "screenshots": {
+    "path": "screenshots/",
+    "takeOnFails": true,
+    "pathPattern": "${DATE}_${TIME}/${TEST}_${FILE_INDEX}.png"
+  },
+  "videoPath": "videos/",
+  "videoOptions": {
+    "singleFile": false,
+    "failedOnly": true
+  },
+  "reporter": [
+    {
+      "name": "spec"
+    },
+    {
+      "name": "json",
+      "output": "testcafe-results/report.json"
+    },
+    {
+      "name": "allure",
+      "output": "allure-results"
+    }
+  ],
+  "concurrency": 1,
+  "skipJsErrors": true,
+  "speed": 1,
+  "pageLoadTimeout": 30000,
+  "assertionTimeout": 5000,
+  "selectorTimeout": 10000
+}

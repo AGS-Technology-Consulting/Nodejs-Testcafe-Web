@@ -1,0 +1,149 @@
+name: TestCafe Automation Tests
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  schedule:
+    - cron: '0 2 * * *'  # Run daily at 2 AM UTC
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: 'Browser to run tests'
+        required: true
+        default: 'chrome:headless'
+        type: choice
+        options:
+          - chrome:headless
+          - chrome
+          - firefox
+          - edge
+      environment:
+        description: 'Test environment'
+        required: true
+        default: 'qa'
+        type: choice
+        options:
+          - qa
+          - staging
+          - production
+
+jobs:
+  testcafe-tests:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x]
+    
+    env:
+      JENKINS_URL: ${{ github.server_url }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      JOB_NAME: ${{ github.workflow }}
+      GIT_BRANCH: ${{ github.ref_name }}
+      GIT_COMMIT: ${{ github.sha }}
+      BUILD_USER: ${{ github.actor }}
+      WORKSPACE: ${{ github.workspace }}
+      API_BASE_URL: ${{ secrets.API_BASE_URL }}
+      API_TOKEN: ${{ secrets.API_TOKEN }}
+      ORG_ID: ${{ secrets.ORG_ID }}
+      CREATED_BY: ${{ secrets.CREATED_BY }}
+      BASE_URL: 'https://the-internet.herokuapp.com'
+      BROWSER: ${{ github.event.inputs.browser || 'chrome:headless' }}
+      TEST_ENV: ${{ github.event.inputs.environment || 'qa' }}
+    
+    steps:
+      - name: 📦 Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+      
+      - name: 📥 Install Dependencies
+        run: |
+          npm ci
+          npm list
+      
+      - name: 🧪 Run TestCafe Tests
+        run: npm run test:jenkins
+        continue-on-error: false
+      
+      - name: 📊 Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testcafe-results
+          path: testcafe-results/
+          retention-days: 30
+      
+      - name: 📸 Upload Screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-screenshots
+          path: screenshots/
+          retention-days: 30
+      
+      - name: 📋 Upload Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: logs/
+          retention-days: 30
+      
+      - name: 📈 Publish Test Report
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: TestCafe Tests
+          path: 'testcafe-results/report.json'
+          reporter: 'java-junit'
+          fail-on-error: false
+      
+      - name: 💬 Comment Test Results on PR
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const reportPath = 'testcafe-results/report.json';
+            
+            if (fs.existsSync(reportPath)) {
+              const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+              
+              const body = `## 🧪 TestCafe Test Results
+              
+              - **Total Tests**: ${report.total || 0}
+              - **✅ Passed**: ${report.passed || 0}
+              - **❌ Failed**: ${report.failed || 0}
+              - **⏭️ Skipped**: ${report.skipped || 0}
+              - **⏱️ Duration**: ${report.duration || 0}s
+              
+              [View Full Report](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+              `;
+              
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: body
+              });
+            }
+      
+      - name: ✅ Test Execution Complete
+        if: success()
+        run: echo "All tests passed successfully!"
+      
+      - name: ❌ Test Execution Failed
+        if: failure()
+        run: echo "Tests failed! Check logs and screenshots for details."
